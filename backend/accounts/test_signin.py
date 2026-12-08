@@ -231,3 +231,13 @@ def test_t12b_unicode_spelling_cannot_reset_the_login_limit(client: Client) -> N
         post(client, LOGIN, {"email": "ſam@example.com", "password": "wrong password here"})
     response = post(client, LOGIN, {"email": "sam@example.com", "password": GOOD_PASSWORD})
     assert response.status_code == 429
+
+
+@pytest.mark.django_db
+def test_t12c_dotless_i_spelling_cannot_reach_the_account(client: Client) -> None:
+    # "ı" (dotless i) upper-cases to "I" in PostgreSQL. It must not match "i" at all.
+    post(client, SIGNUP, {"email": "ian@example.com", "password": GOOD_PASSWORD})
+    for _ in range(10):
+        post(client, LOGIN, {"email": "ian@example.com", "password": "wrong password here"})
+    response = post(client, LOGIN, {"email": "ıan@example.com", "password": GOOD_PASSWORD})
+    assert response.status_code == 401

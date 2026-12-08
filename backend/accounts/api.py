@@ -46,9 +46,15 @@ def _normalise_email(raw: str) -> str:
     return unicodedata.normalize("NFKC", raw).strip().lower()
 
 
+def _is_storable_email(email: str) -> bool:
+    # Plain ASCII only: Unicode case rules differ between Python and PostgreSQL
+    # (e.g. dotless i), which let one mailbox have several rate-limit counters.
+    return email.isascii() and len(email) <= 254
+
+
 def _clean_email(raw: str) -> str:
     email = _normalise_email(raw)
-    if len(email) > 254:
+    if not _is_storable_email(email):
         raise HttpError(422, "Enter a valid email address")
     try:
         validate_email(email)
@@ -71,7 +77,7 @@ def signup(request: HttpRequest, payload: Credentials) -> JsonResponse:
     email = _clean_email(payload.email)
     if not is_long_enough(payload.password):
         raise HttpError(422, "Password must be at least 12 characters")
-    if User.objects.filter(email__iexact=email).exists():
+    if User.objects.filter(email=email).exists():
         raise HttpError(409, "An account with this email already exists")
     try:
         with transaction.atomic():
@@ -86,6 +92,9 @@ def signup(request: HttpRequest, payload: Credentials) -> JsonResponse:
 @api.post("/auth/login", auth=None)
 def login(request: HttpRequest, payload: Credentials) -> JsonResponse:
     email = _normalise_email(payload.email)
+    if not _is_storable_email(email):
+        # No stored account can match a non-ASCII or over-long address; refuse uniformly.
+        raise HttpError(401, INVALID_LOGIN)
     user: User | None = None
     with transaction.atomic():
         # Serialise attempts per email: concurrent guesses queue behind this lock,
@@ -95,7 +104,7 @@ def login(request: HttpRequest, payload: Credentials) -> JsonResponse:
         since = timezone.now() - LOGIN_WINDOW
         if LoginFailure.objects.filter(email=email, failed_at__gte=since).count() >= LOGIN_LIMIT:
             raise HttpError(429, "Too many failed sign-in attempts. Try again later.")
-        user = User.objects.filter(email__iexact=email, deleted_at__isnull=True).first()
+        user = User.objects.filter(email=email, deleted_at__isnull=True).first()
         stored = user.password_hash if user else _DUMMY_HASH
         password_ok = verify_password(stored, payload.password)
         if user is None or not password_ok:

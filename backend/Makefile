@@ -1,6 +1,8 @@
 SHELL := /bin/bash
 export PV_DB_PORT ?= 5434
 export PV_DB_USER ?= prontovoila
+# Test-only key: real deployments must set PV_SECRET_KEY themselves.
+export PV_SECRET_KEY ?= test-only-key-never-used-in-production
 .SHELLFLAGS := -euo pipefail -c
 
 .PHONY: check lint types test migrate-check

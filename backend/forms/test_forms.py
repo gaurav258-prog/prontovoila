@@ -339,6 +339,7 @@ def test_e2_export_while_signed_out_is_refused() -> None:
 def test_e3_export_of_another_users_form_is_404() -> None:
     owner = _signed_in("e3a@example.com")
     form_id = _ready_form_with_values(owner, {})
+    assert owner.post(f"/api/v1/forms/{form_id}/export").status_code == 200  # type: ignore[attr-defined]
     other = _signed_in("e3b@example.com")
     assert other.post(f"/api/v1/forms/{form_id}/export").status_code == 404  # type: ignore[attr-defined]
 
@@ -380,7 +381,8 @@ def test_e7_plaintext_not_in_database_or_on_disk(storage_dir: Path) -> None:
         data={"values": {str(field.pk): "PLAIN-E7-VALUE"}},
         content_type="application/json",
     )
-    client.post(f"/api/v1/forms/{form_id}/export")
+    exported = client.post(f"/api/v1/forms/{form_id}/export")
+    assert exported.status_code == 200  # type: ignore[attr-defined]
     with connection.cursor() as cursor:
         cursor.execute("select value_encrypted from forms_formfield where id = %s", [field.pk])
         assert b"PLAIN-E7-VALUE" not in bytes(cursor.fetchone()[0])

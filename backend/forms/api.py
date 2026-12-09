@@ -1,6 +1,8 @@
 """Form endpoints (P1.2). Routes are scoped to the signed-in user; others' forms return 404."""
 
 import hashlib
+import logging
+from urllib.parse import quote
 
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse, JsonResponse
@@ -16,6 +18,7 @@ from forms import crypto, export, jobs, storage
 from forms.models import Form, FormField
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+logger = logging.getLogger(__name__)
 
 
 class FieldValues(Schema):
@@ -150,9 +153,14 @@ def export_form(request: HttpRequest, form_id: int) -> HttpResponse:
         raise HttpError(409, "Export is only available for fillable PDF forms")
     with transaction.atomic():
         audit.record(request, "export", "form", str(form.pk), user=user)
-        data = export.filled_pdf(form)
+        try:
+            data = export.filled_pdf(form)
+        except OSError as exc:
+            # Log the form id only; the storage path must not reach the user or the response.
+            logger.error("export failed to read stored file for form %s: %s", form.pk, type(exc))
+            raise HttpError(500, "Could not export this form") from None
     response = HttpResponse(data, content_type="application/pdf")
-    filename = form.original_filename.replace('"', "") or "form.pdf"
-    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    name = form.original_filename or "form.pdf"
+    response["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(name)}"
     response["Cache-Control"] = "no-store"
     return response

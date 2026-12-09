@@ -13,6 +13,7 @@ from forms.models import Form, FormField, Job
 log = logging.getLogger(__name__)
 KIND_DETECT = "detect_fields"
 STALE_AFTER = timedelta(minutes=10)
+MAX_ATTEMPTS = 3  # a job whose worker keeps dying is failed, not retried forever
 USER_SAFE_ERROR = "Could not read this file"
 
 
@@ -23,9 +24,17 @@ def enqueue_detect(form: Form) -> None:
 def run_one() -> bool:
     """Claim and run one queued job. Returns False when the queue is empty."""
     # A worker that died mid-job leaves its job RUNNING; put stale ones back in the queue.
-    Job.objects.filter(
+    stale = Job.objects.filter(
         status=Job.Status.RUNNING, locked_at__lt=datetime.now(UTC) - STALE_AFTER
-    ).update(status=Job.Status.QUEUED)
+    )
+    stale.filter(attempts__lt=MAX_ATTEMPTS).update(status=Job.Status.QUEUED)
+    for dead in stale.filter(attempts__gte=MAX_ATTEMPTS):
+        Job.objects.filter(pk=dead.pk).update(
+            status=Job.Status.FAILED, error="WorkerLost", finished_at=datetime.now(UTC)
+        )
+        Form.objects.filter(pk=dead.payload.get("form_id")).update(
+            status=Form.Status.ERROR, error=USER_SAFE_ERROR
+        )
     with transaction.atomic():
         job = (
             Job.objects.select_for_update(skip_locked=True)

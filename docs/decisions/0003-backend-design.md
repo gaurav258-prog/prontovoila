@@ -66,6 +66,16 @@ Tax tables are Phase 2 and are not in this record.
 - Every request reads the session row. Acceptable at beta scale.
 - Field encryption key rotation is not built in Phase 1. Plan a re-encrypt script before first production data.
 
+## Deployment requirements (must hold before production data)
+
+1. **Upload size at the proxy:** the app rejects files over 20 MiB (413). The reverse proxy must also cap request bodies so oversize uploads never reach Django. Set it a little above 20 MiB to allow for multipart overhead, e.g. `client_max_body_size 21m;` (nginx) or `request_body { max_size 21MB }` (Caddy).
+2. **Gunicorn:** run with a request timeout and a worker count set from the host's CPU and memory. Detection runs in child processes with a 60 s limit (0003 known limits; see forms/detect_runner.py).
+3. **TLS everywhere** and `Strict-Transport-Security` at the proxy. Session cookies are already Secure.
+4. **Secrets:** `PV_SECRET_KEY` and `PV_FIELD_KEY` from the host's secret store, never in the repo. Rotate the Anthropic key first (it is in git history at 1429d1e).
+5. **Database logins:** `pv_app` and `pv_migrate` created with passwords entered by Gaurav (0005 go-live gate). The app must run its suite as `pv_app` before production data.
+6. **Object storage:** private bucket, no public access. Local `PV_STORAGE_DIR` is development only.
+7. **Worker:** `manage.py run_worker` runs as its own process or container.
+
 ## Open points
 
 1. **Hosting provider:** Gaurav, before staging. Design stays provider-neutral until then. (Decided: agnostic for now.)

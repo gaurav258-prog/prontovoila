@@ -288,6 +288,21 @@ def test_stale_running_job_is_requeued_and_run() -> None:
 
 
 @pytest.mark.django_db
+def test_job_whose_worker_keeps_dying_is_failed_not_retried_forever() -> None:
+    client = _signed_in("dying@example.com")
+    _upload(client, "form.pdf", _pdf())
+    job = Job.objects.get()
+    job.status = Job.Status.RUNNING
+    job.attempts = jobs.MAX_ATTEMPTS
+    job.locked_at = timezone.now() - timedelta(hours=1)
+    job.save()
+    assert jobs.run_one() is False  # nothing left to run
+    job.refresh_from_db()
+    assert job.status == Job.Status.FAILED
+    assert Form.objects.get().status == Form.Status.ERROR
+
+
+@pytest.mark.django_db
 def test_failure_message_has_no_storage_path() -> None:
     client = _signed_in("leak@example.com")
     _upload(client, "broken.pdf", b"not a pdf")

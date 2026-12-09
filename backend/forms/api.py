@@ -160,16 +160,20 @@ def export_form(request: HttpRequest, form_id: int) -> HttpResponse:
         raise HttpError(409, "This form is not ready to export yet")
     if form.file_type != "pdf":
         raise HttpError(409, "Export is only available for fillable PDF forms")
-    if export.page_count(form) > MAX_EXPORT_PAGES:
-        raise HttpError(409, f"Forms over {MAX_EXPORT_PAGES} pages cannot be exported")
-    with transaction.atomic():
-        audit.record(request, "export", "form", str(form.pk), user=user)
-        try:
-            data = export.filled_pdf(form)
-        except OSError as exc:
-            # Log the form id only; the storage path must not reach the user or the response.
-            logger.error("export failed to read stored file for form %s: %s", form.pk, type(exc))
-            raise HttpError(500, "Could not export this form") from None
+    try:
+        pages = export.page_count(form)
+        if pages > MAX_EXPORT_PAGES:
+            raise HttpError(409, f"Forms over {MAX_EXPORT_PAGES} pages cannot be exported")
+        data = export.filled_pdf(form)
+    except HttpError:
+        raise
+    except Exception as exc:
+        # Log the form id and error type only; the storage path must not reach the user.
+        logger.error("export failed for form %s: %s", form.pk, type(exc).__name__)
+        audit.record(request, "export_failed", "form", str(form.pk), user=user)
+        raise HttpError(500, "Could not export this form") from None
+    # Audit only after success; a failed attempt is recorded above, outside any rollback.
+    audit.record(request, "export", "form", str(form.pk), user=user)
     response = HttpResponse(data, content_type="application/pdf")
     name = form.original_filename or "form.pdf"
     response["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(name)}"

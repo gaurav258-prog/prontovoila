@@ -295,3 +295,115 @@ def test_failure_message_has_no_storage_path() -> None:
     error = Form.objects.get().error
     assert error == "Could not read this file"
     assert "uploads" not in error and "/" not in error
+
+
+def _ready_form_with_values(client: Client, values: dict[str, str]) -> int:
+    _upload(client, "form.pdf", _pdf())
+    jobs.run_one()
+    form_id = Form.objects.get().pk
+    fields = {f.name: f.pk for f in FormField.objects.filter(form_id=form_id)}
+    payload = {"values": {str(fields[name]): value for name, value in values.items()}}
+    if payload["values"]:
+        client.put(f"/api/v1/forms/{form_id}", data=payload, content_type="application/json")
+    return form_id
+
+
+@pytest.mark.django_db
+def test_e1_export_contains_saved_values() -> None:
+    from pypdf import PdfReader
+
+    client = _signed_in("e1@example.com")
+    form_id = _ready_form_with_values(client, {})
+    field_name = next(iter(FormField.objects.filter(form_id=form_id))).name
+    field = FormField.objects.get(form_id=form_id, name=field_name)
+    client.put(
+        f"/api/v1/forms/{form_id}",
+        data={"values": {str(field.pk): "Gaurav"}},
+        content_type="application/json",
+    )
+    response = client.post(f"/api/v1/forms/{form_id}/export")
+    assert response.status_code == 200  # type: ignore[attr-defined]
+    assert response["Content-Type"] == "application/pdf"  # type: ignore[attr-defined]
+    reader = PdfReader(io.BytesIO(response.content))  # type: ignore[attr-defined]
+    assert str((reader.get_fields() or {})[field_name].get("/V", "")) == "Gaurav"
+
+
+@pytest.mark.django_db
+def test_e2_export_while_signed_out_is_refused() -> None:
+    client = _signed_in("e2a@example.com")
+    form_id = _ready_form_with_values(client, {})
+    assert Client().post(f"/api/v1/forms/{form_id}/export").status_code == 401  # type: ignore[attr-defined]
+
+
+@pytest.mark.django_db
+def test_e3_export_of_another_users_form_is_404() -> None:
+    owner = _signed_in("e3a@example.com")
+    form_id = _ready_form_with_values(owner, {})
+    other = _signed_in("e3b@example.com")
+    assert other.post(f"/api/v1/forms/{form_id}/export").status_code == 404  # type: ignore[attr-defined]
+
+
+@pytest.mark.django_db
+def test_e4_form_not_ready_is_409() -> None:
+    client = _signed_in("e4@example.com")
+    _upload(client, "form.pdf", _pdf())
+    form_id = Form.objects.get().pk
+    assert client.post(f"/api/v1/forms/{form_id}/export").status_code == 409  # type: ignore[attr-defined]
+
+
+@pytest.mark.django_db
+def test_e5_non_pdf_export_is_409() -> None:
+    client = _signed_in("e5@example.com")
+    _upload(client, "notes.txt", b"hello")
+    jobs.run_one()
+    form_id = Form.objects.get().pk
+    assert client.post(f"/api/v1/forms/{form_id}/export").status_code == 409  # type: ignore[attr-defined]
+
+
+@pytest.mark.django_db
+def test_e6_export_writes_one_audit_event() -> None:
+    client = _signed_in("e6@example.com")
+    form_id = _ready_form_with_values(client, {})
+    before = AuditEvent.objects.filter(action="export").count()
+    client.post(f"/api/v1/forms/{form_id}/export")
+    assert AuditEvent.objects.filter(action="export").count() == before + 1
+
+
+@pytest.mark.django_db
+def test_e7_plaintext_not_in_database_or_on_disk(storage_dir: Path) -> None:
+    client = _signed_in("e7@example.com")
+    form_id = _ready_form_with_values(client, {})
+    field = FormField.objects.filter(form_id=form_id).first()
+    assert field is not None
+    client.put(
+        f"/api/v1/forms/{form_id}",
+        data={"values": {str(field.pk): "PLAIN-E7-VALUE"}},
+        content_type="application/json",
+    )
+    client.post(f"/api/v1/forms/{form_id}/export")
+    with connection.cursor() as cursor:
+        cursor.execute("select value_encrypted from forms_formfield where id = %s", [field.pk])
+        assert b"PLAIN-E7-VALUE" not in bytes(cursor.fetchone()[0])
+    for path in storage_dir.rglob("*"):
+        if path.is_file():
+            assert b"PLAIN-E7-VALUE" not in path.read_bytes()
+
+
+@pytest.mark.django_db
+def test_e8_partly_filled_form_exports_with_empty_fields_empty() -> None:
+    from pypdf import PdfReader
+
+    client = _signed_in("e8@example.com")
+    form_id = _ready_form_with_values(client, {})
+    field = FormField.objects.filter(form_id=form_id).first()
+    assert field is not None
+    client.put(
+        f"/api/v1/forms/{form_id}",
+        data={"values": {str(field.pk): "only-one"}},
+        content_type="application/json",
+    )
+    response = client.post(f"/api/v1/forms/{form_id}/export")
+    assert response.status_code == 200  # type: ignore[attr-defined]
+    fields = PdfReader(io.BytesIO(response.content)).get_fields() or {}  # type: ignore[attr-defined]
+    filled = [k for k, v in fields.items() if str(v.get("/V", "")) not in ("", "None")]
+    assert filled == [field.name]

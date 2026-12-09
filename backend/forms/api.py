@@ -12,7 +12,7 @@ from accounts import audit
 from accounts.api import api
 from accounts.auth_sessions import user_for_request
 from accounts.models import User
-from forms import crypto, jobs, storage
+from forms import crypto, export, jobs, storage
 from forms.models import Form, FormField
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
@@ -138,3 +138,21 @@ def delete_form(request: HttpRequest, form_id: int) -> HttpResponse:
         form.delete()
     storage.delete(key)
     return HttpResponse(status=204)
+
+
+@api.post("/forms/{form_id}/export", auth=None)
+def export_form(request: HttpRequest, form_id: int) -> HttpResponse:
+    user = _user(request)
+    form = _own_form(user, form_id)
+    if form.status != Form.Status.READY:
+        raise HttpError(409, "This form is not ready to export yet")
+    if form.file_type != "pdf":
+        raise HttpError(409, "Export is only available for fillable PDF forms")
+    with transaction.atomic():
+        audit.record(request, "export", "form", str(form.pk), user=user)
+        data = export.filled_pdf(form)
+    response = HttpResponse(data, content_type="application/pdf")
+    filename = form.original_filename.replace('"', "") or "form.pdf"
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    response["Cache-Control"] = "no-store"
+    return response

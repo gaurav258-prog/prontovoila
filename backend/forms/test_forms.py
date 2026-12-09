@@ -303,6 +303,20 @@ def test_job_whose_worker_keeps_dying_is_failed_not_retried_forever() -> None:
 
 
 @pytest.mark.django_db
+def test_slow_worker_that_finished_is_not_overwritten_as_failed() -> None:
+    client = _signed_in("slow@example.com")
+    _upload(client, "form.pdf", _pdf())
+    job = Job.objects.get()
+    job.status = Job.Status.DONE  # the slow worker finished just before the sweep
+    job.attempts = jobs.MAX_ATTEMPTS
+    job.locked_at = timezone.now() - timedelta(hours=1)
+    job.save()
+    jobs.run_one()
+    job.refresh_from_db()
+    assert job.status == Job.Status.DONE
+
+
+@pytest.mark.django_db
 def test_failure_message_has_no_storage_path() -> None:
     client = _signed_in("leak@example.com")
     _upload(client, "broken.pdf", b"not a pdf")

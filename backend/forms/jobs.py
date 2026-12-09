@@ -29,12 +29,16 @@ def run_one() -> bool:
     )
     stale.filter(attempts__lt=MAX_ATTEMPTS).update(status=Job.Status.QUEUED)
     for dead in stale.filter(attempts__gte=MAX_ATTEMPTS):
-        Job.objects.filter(pk=dead.pk).update(
-            status=Job.Status.FAILED, error="WorkerLost", finished_at=datetime.now(UTC)
-        )
-        Form.objects.filter(pk=dead.payload.get("form_id")).update(
-            status=Form.Status.ERROR, error=USER_SAFE_ERROR
-        )
+        # Re-check staleness in the same UPDATE: a slow worker may have just finished.
+        failed = Job.objects.filter(
+            pk=dead.pk,
+            status=Job.Status.RUNNING,
+            locked_at__lt=datetime.now(UTC) - STALE_AFTER,
+        ).update(status=Job.Status.FAILED, error="WorkerLost", finished_at=datetime.now(UTC))
+        if failed:
+            Form.objects.filter(pk=dead.payload.get("form_id")).update(
+                status=Form.Status.ERROR, error=USER_SAFE_ERROR
+            )
     with transaction.atomic():
         job = (
             Job.objects.select_for_update(skip_locked=True)

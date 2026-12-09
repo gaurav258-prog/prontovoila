@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 MEMORY_LIMIT_BYTES = 2 * 1024 * 1024 * 1024
+MAX_WRITE_BYTES = 5 * 1024 * 1024  # matches the parent's output cap
 
 
 def main() -> int:
@@ -15,6 +16,11 @@ def main() -> int:
     except (ValueError, OSError):
         # Not every platform allows an address-space cap (macOS does not). Production
         # runs on Linux, where the cap applies; the timeout in the parent still applies everywhere.
+        pass
+    try:
+        # Stop the child writing more than the output cap to disk (the signal kills it).
+        resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_WRITE_BYTES, MAX_WRITE_BYTES))
+    except (ValueError, OSError):
         pass
     from forms.detect import detect
 

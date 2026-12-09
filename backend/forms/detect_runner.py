@@ -30,8 +30,10 @@ def detect_isolated(path: Path, file_type: str) -> tuple[list[FieldSpec], str]:
         except subprocess.TimeoutExpired as exc:
             raise ValueError("Detection timed out") from exc
         if result.returncode != 0:
-            err.seek(0)
-            log.error("detection child failed for %s: %s", path.name, err.read()[-500:])
+            # Read only the tail: the child's stderr can be large.
+            tail_start = max(0, os.fstat(err.fileno()).st_size - 500)
+            err.seek(tail_start)
+            log.error("detection child failed for %s: %s", path.name, err.read(500))
             raise ValueError("Could not read this file")
         if os.fstat(out.fileno()).st_size > MAX_CHILD_OUTPUT_BYTES:
             raise ValueError("Could not read this file")

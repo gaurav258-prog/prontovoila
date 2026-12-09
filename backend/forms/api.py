@@ -13,11 +13,14 @@ from ninja.files import UploadedFile
 from accounts import audit
 from accounts.api import api
 from accounts.auth_sessions import user_for_request
+from accounts.csrf import require_csrf
 from accounts.models import User
 from forms import crypto, export, jobs, storage
 from forms.models import Form, FormField
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+MAX_VALUE_CHARS = 2000
+MAX_EXPORT_PAGES = 300
 logger = logging.getLogger(__name__)
 
 
@@ -74,6 +77,7 @@ def _fields_json(form: Form) -> list[dict[str, object]]:
 
 @api.post("/forms", auth=None)
 def upload(request: HttpRequest, file: File[UploadedFile]) -> JsonResponse:
+    require_csrf(request)
     user = _user(request)
     data = file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
@@ -115,9 +119,12 @@ def get_form(request: HttpRequest, form_id: int) -> JsonResponse:
 
 @api.put("/forms/{form_id}", auth=None)
 def save_values(request: HttpRequest, form_id: int, payload: FieldValues) -> JsonResponse:
+    require_csrf(request)
     user = _user(request)
     form = _own_form(user, form_id)
     fields = {str(f.pk): f for f in FormField.objects.filter(form=form)}
+    if any(len(value) > MAX_VALUE_CHARS for value in payload.values.values()):
+        raise HttpError(422, f"Each value must be at most {MAX_VALUE_CHARS} characters")
     unknown = [key for key in payload.values if key not in fields]
     if unknown:
         raise HttpError(422, f"Unknown field ids: {', '.join(unknown)}")
@@ -133,6 +140,7 @@ def save_values(request: HttpRequest, form_id: int, payload: FieldValues) -> Jso
 
 @api.delete("/forms/{form_id}", auth=None)
 def delete_form(request: HttpRequest, form_id: int) -> HttpResponse:
+    require_csrf(request)
     user = _user(request)
     form = _own_form(user, form_id)
     key = form.file_key
@@ -145,12 +153,15 @@ def delete_form(request: HttpRequest, form_id: int) -> HttpResponse:
 
 @api.post("/forms/{form_id}/export", auth=None)
 def export_form(request: HttpRequest, form_id: int) -> HttpResponse:
+    require_csrf(request)
     user = _user(request)
     form = _own_form(user, form_id)
     if form.status != Form.Status.READY:
         raise HttpError(409, "This form is not ready to export yet")
     if form.file_type != "pdf":
         raise HttpError(409, "Export is only available for fillable PDF forms")
+    if export.page_count(form) > MAX_EXPORT_PAGES:
+        raise HttpError(409, f"Forms over {MAX_EXPORT_PAGES} pages cannot be exported")
     with transaction.atomic():
         audit.record(request, "export", "form", str(form.pk), user=user)
         try:

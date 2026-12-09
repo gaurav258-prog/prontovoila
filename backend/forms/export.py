@@ -28,6 +28,10 @@ def _strip_active_content(writer: PdfWriter) -> None:
                 del annot[NameObject("/A")]
 
 
+def page_count(form: Form) -> int:
+    return len(PdfReader(str(storage.path_for(form.file_key))).pages)
+
+
 def filled_pdf(form: Form) -> bytes:
     values = {}
     for field in FormField.objects.filter(form=form).exclude(value_encrypted__isnull=True):

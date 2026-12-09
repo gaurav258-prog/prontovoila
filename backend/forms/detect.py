@@ -44,8 +44,14 @@ def detect(path: Path, file_type: str) -> tuple[list[FieldSpec], str]:
     return [], "No field detection for this file type"
 
 
+MAX_FIELDS = 2000
+MAX_PDF_PAGES = 300
+
+
 def _pdf(path: Path) -> list[FieldSpec]:
     reader = PdfReader(str(path))
+    if len(reader.pages) > MAX_PDF_PAGES:
+        raise ValueError(f"PDF has more than {MAX_PDF_PAGES} pages")
     fields: list[FieldSpec] = []
     for name, info in (reader.get_fields() or {}).items():
         ft = str(info.get("/FT", ""))

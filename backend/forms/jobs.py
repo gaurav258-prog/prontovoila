@@ -70,6 +70,8 @@ def _detect_form(form_id: int) -> None:
     form = Form.objects.get(pk=form_id)
     Form.objects.filter(pk=form_id).update(status=Form.Status.DETECTING)
     specs, note = detect(storage.path_for(form.file_key), form.file_type)
+    if len(specs) > 2000:
+        raise ValueError("Too many fields to process")
     with transaction.atomic():
         FormField.objects.filter(form_id=form_id).delete()
         FormField.objects.bulk_create(

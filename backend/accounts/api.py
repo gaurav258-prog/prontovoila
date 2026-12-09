@@ -22,6 +22,7 @@ from accounts.auth_sessions import (
     set_session_cookie,
     user_for_request,
 )
+from accounts.csrf import issue_token, require_csrf
 from accounts.models import LoginFailure, User
 from accounts.passwords import hash_password, is_long_enough, verify_password
 
@@ -67,6 +68,12 @@ def _user_json(user: User) -> dict[str, object]:
     return {"id": user.pk, "email": user.email}
 
 
+@api.get("/auth/csrf", auth=None)
+def csrf_token(request: HttpRequest) -> dict[str, str]:
+    issue_token(request)
+    return {"status": "ok"}
+
+
 @api.get("/health", auth=None)
 def health(request: HttpRequest) -> dict[str, str]:
     return {"status": "ok"}
@@ -74,6 +81,7 @@ def health(request: HttpRequest) -> dict[str, str]:
 
 @api.post("/auth/signup", auth=None)
 def signup(request: HttpRequest, payload: Credentials) -> JsonResponse:
+    require_csrf(request)
     email = _clean_email(payload.email)
     if not is_long_enough(payload.password):
         raise HttpError(422, "Password must be at least 12 characters")
@@ -91,6 +99,7 @@ def signup(request: HttpRequest, payload: Credentials) -> JsonResponse:
 
 @api.post("/auth/login", auth=None)
 def login(request: HttpRequest, payload: Credentials) -> JsonResponse:
+    require_csrf(request)
     email = _normalise_email(payload.email)
     if not _is_storable_email(email):
         # No stored account can match a non-ASCII or over-long address; refuse uniformly.
@@ -121,6 +130,7 @@ def login(request: HttpRequest, payload: Credentials) -> JsonResponse:
 
 @api.post("/auth/logout", auth=None)
 def logout(request: HttpRequest) -> HttpResponse:
+    require_csrf(request)
     current = user_for_request(request)
     revoke_request_session(request)
     if current is not None:

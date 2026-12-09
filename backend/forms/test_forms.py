@@ -409,3 +409,37 @@ def test_e8_partly_filled_form_exports_with_empty_fields_empty() -> None:
     fields = PdfReader(io.BytesIO(response.content)).get_fields() or {}  # type: ignore[attr-defined]
     filled = [k for k, v in fields.items() if str(v.get("/V", "")) not in ("", "None")]
     assert filled == [field.name]
+
+
+@pytest.mark.django_db
+def test_csrf_enforced_on_state_changing_routes() -> None:
+    client = Client(enforce_csrf_checks=True)
+    response = client.post(
+        "/api/v1/auth/signup",
+        data={"email": "csrf@example.com", "password": PASSWORD},
+        content_type="application/json",
+    )
+    assert response.status_code == 403  # type: ignore[attr-defined]
+    client.get("/api/v1/auth/csrf")
+    token = client.cookies["csrftoken"].value
+    response = client.post(
+        "/api/v1/auth/signup",
+        data={"email": "csrf@example.com", "password": PASSWORD},
+        content_type="application/json",
+        HTTP_X_CSRFTOKEN=token,
+    )
+    assert response.status_code == 201  # type: ignore[attr-defined]
+
+
+@pytest.mark.django_db
+def test_value_over_limit_is_refused() -> None:
+    client = _signed_in("cap@example.com")
+    form_id = _ready_form_with_values(client, {})
+    field = FormField.objects.filter(form_id=form_id).first()
+    assert field is not None
+    response = client.put(
+        f"/api/v1/forms/{form_id}",
+        data={"values": {str(field.pk): "x" * 2001}},
+        content_type="application/json",
+    )
+    assert response.status_code == 422  # type: ignore[attr-defined]

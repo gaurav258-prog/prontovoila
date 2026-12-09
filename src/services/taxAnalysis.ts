@@ -3,7 +3,7 @@ import type { PersonalInfo, EmploymentIncome, WorkExpenses, InsurancePension, Sp
 import { TAX_RATES } from '../data/taxConstants';
 import { calcTaxResult, fmt } from '../utils/taxCalc';
 
-const API_KEY = import.meta.env.VITE_ANTHROPIC_API_KEY || 'REDACTED_KEY';
+const API_KEY = import.meta.env.VITE_ANTHROPIC_API_KEY || '';
 const API_URL = 'https://api.anthropic.com/v1/messages';
 
 interface BriefingResult {

@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from django.db import transaction
 
 from forms import storage
-from forms.detect import detect
+from forms.detect_runner import detect_isolated
 from forms.models import Form, FormField, Job
 
 log = logging.getLogger(__name__)
@@ -69,7 +69,7 @@ def run_forever(poll_seconds: float = 2.0) -> None:
 def _detect_form(form_id: int) -> None:
     form = Form.objects.get(pk=form_id)
     Form.objects.filter(pk=form_id).update(status=Form.Status.DETECTING)
-    specs, note = detect(storage.path_for(form.file_key), form.file_type)
+    specs, note = detect_isolated(storage.path_for(form.file_key), form.file_type)
     if len(specs) > 2000:
         raise ValueError("Too many fields to process")
     with transaction.atomic():

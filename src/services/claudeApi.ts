@@ -146,7 +146,7 @@ export async function extractAcroFields(pdfBytes: Uint8Array): Promise<{ fields:
   }
 }
 
-const API_KEY = import.meta.env.VITE_ANTHROPIC_API_KEY || 'REDACTED_KEY';
+const API_KEY = import.meta.env.VITE_ANTHROPIC_API_KEY || '';
 const API_URL = 'https://api.anthropic.com/v1/messages';
 
 /**
@@ -491,7 +491,7 @@ POSITION RULES: "position" is the INPUT BOX where text is written, not the label
       id: f.id,
       label: f.label,
       labelOriginal: f.labelOriginal || f.label,
-      type: f.type || 'text',
+      type: f.type || '',
       required: f.required ?? true,
       format: f.format,
       question: f.question,
@@ -631,7 +631,7 @@ CRITICAL extraction rules:
       fieldId: m.id,
       label: m.label || field?.label || m.id,
       question: m.question || `Please provide your ${m.label || m.id}.`,
-      type: (m.type || field?.type || 'text') as FormField['type'],
+      type: (m.type || field?.type || '') as FormField['type'],
       options: field?.options,
       reason: m.reason || `I need your ${m.label || m.id} to complete the form.`,
     };

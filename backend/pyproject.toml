@@ -7,6 +7,8 @@ dependencies = [
     "django-ninja==1.8.0",
     "argon2-cffi==25.1.0",
     "psycopg[binary]==3.3.10",
+    "pypdf",
+    "cryptography==45.0.5",
 ]
 
 [dependency-groups]
@@ -16,6 +18,7 @@ dev = [
     "ruff==0.12.7",
     "mypy==1.17.1",
     "django-stubs==5.2.2",
+    "pillow",
 ]
 
 [tool.ruff]
@@ -37,4 +40,4 @@ django_settings_module = "config.settings"
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings"
 addopts = "-ra --strict-markers"
-testpaths = ["accounts"]
+testpaths = ["accounts", "forms"]

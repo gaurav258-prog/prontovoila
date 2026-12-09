@@ -38,3 +38,11 @@ def test_new_table_gets_app_role_grants_by_default() -> None:
         cursor.execute("create table probe_default_grants (id int)")
     for privilege in ["SELECT", "INSERT", "UPDATE", "DELETE"]:
         assert _privs("probe_default_grants", privilege), privilege
+
+
+@pytest.mark.django_db
+def test_app_role_rights_on_form_tables() -> None:
+    assert _role_exists(), "pv_app role missing: run scripts/db_roles.sql as the admin first"
+    for table in ["forms_form", "forms_formfield", "forms_job"]:
+        for privilege in ["SELECT", "INSERT", "UPDATE", "DELETE"]:
+            assert _privs(table, privilege), f"pv_app lacks {privilege} on {table}"

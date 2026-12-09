@@ -1,0 +1,86 @@
+"""Background jobs on the Job table (decision 0003). A worker polls with SKIP LOCKED."""
+
+import logging
+import time
+from datetime import UTC, datetime, timedelta
+
+from django.db import transaction
+
+from forms import storage
+from forms.detect import detect
+from forms.models import Form, FormField, Job
+
+log = logging.getLogger(__name__)
+KIND_DETECT = "detect_fields"
+STALE_AFTER = timedelta(minutes=10)
+USER_SAFE_ERROR = "Could not read this file"
+
+
+def enqueue_detect(form: Form) -> None:
+    Job.objects.create(kind=KIND_DETECT, payload={"form_id": form.pk})
+
+
+def run_one() -> bool:
+    """Claim and run one queued job. Returns False when the queue is empty."""
+    # A worker that died mid-job leaves its job RUNNING; put stale ones back in the queue.
+    Job.objects.filter(
+        status=Job.Status.RUNNING, locked_at__lt=datetime.now(UTC) - STALE_AFTER
+    ).update(status=Job.Status.QUEUED)
+    with transaction.atomic():
+        job = (
+            Job.objects.select_for_update(skip_locked=True)
+            .filter(status=Job.Status.QUEUED)
+            .order_by("created_at", "id")
+            .first()
+        )
+        if job is None:
+            return False
+        job.status = Job.Status.RUNNING
+        job.locked_at = datetime.now(UTC)
+        job.attempts += 1
+        job.save(update_fields=["status", "locked_at", "attempts"])
+    try:
+        if job.kind != KIND_DETECT:
+            raise ValueError(f"unknown job kind: {job.kind}")
+        _detect_form(int(job.payload["form_id"]))
+        Job.objects.filter(pk=job.pk).update(status=Job.Status.DONE, finished_at=datetime.now(UTC))
+    except Exception as exc:
+        # Full detail goes to the log; the user sees only a safe message (no paths).
+        log.exception("job %s failed", job.pk)
+        Job.objects.filter(pk=job.pk).update(
+            status=Job.Status.FAILED, error=type(exc).__name__, finished_at=datetime.now(UTC)
+        )
+        Form.objects.filter(pk=job.payload.get("form_id")).update(
+            status=Form.Status.ERROR, error=USER_SAFE_ERROR
+        )
+    return True
+
+
+def run_forever(poll_seconds: float = 2.0) -> None:
+    while True:
+        try:
+            if not run_one():
+                time.sleep(poll_seconds)
+        except Exception:  # keep the worker alive; the error is logged
+            log.exception("worker loop error")
+            time.sleep(poll_seconds)
+
+
+def _detect_form(form_id: int) -> None:
+    form = Form.objects.get(pk=form_id)
+    Form.objects.filter(pk=form_id).update(status=Form.Status.DETECTING)
+    specs, note = detect(storage.path_for(form.file_key), form.file_type)
+    with transaction.atomic():
+        FormField.objects.filter(form_id=form_id).delete()
+        FormField.objects.bulk_create(
+            FormField(
+                form_id=form_id,
+                name=spec.name[:255],
+                label=spec.label[:255],
+                page=spec.page,
+                kind=spec.kind,
+                needs_review=spec.needs_review,
+            )
+            for spec in specs
+        )
+        Form.objects.filter(pk=form_id).update(status=Form.Status.READY, note=note[:255], error="")

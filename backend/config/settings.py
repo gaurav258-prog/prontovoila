@@ -19,6 +19,7 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.auth",
     "accounts.apps.AccountsConfig",
+    "forms.apps.FormsConfig",
 ]
 
 MIDDLEWARE = [
@@ -53,3 +54,7 @@ SESSION_COOKIE_SECURE = not DEBUG
 SESSION_COOKIE_SAMESITE = "Strict"
 CSRF_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SAMESITE = "Strict"
+
+PV_STORAGE_DIR = os.environ.get("PV_STORAGE_DIR", str(BASE_DIR / "var" / "uploads"))
+PV_FIELD_KEY = os.environ.get("PV_FIELD_KEY", "")
+PV_OCR_LANGS = os.environ.get("PV_OCR_LANGS", "eng")

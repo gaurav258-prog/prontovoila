@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ProntoVoila P2.1 design direction v2 (25–40)</title>
+<style>
+  :root {
+    --bg: #0d0f14; --surface: #161a22; --surface2: #1e2430; --line: #2a3140;
+    --text: #f3f5f9; --text2: #98a2b3;
+    --accent: #7c5cff; --accent2: #22d3ee; --grad: linear-gradient(135deg, #7c5cff 0%, #22d3ee 100%);
+    --ready: #34d399; --detect: #60a5fa; --review: #fbbf24; --error: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { padding: 32px 28px 56px; }
+  .eyebrow { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--text2); margin: 36px 0 12px; }
+  .pitch { font-size: 30px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; max-width: 760px; }
+  .pitch span { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lede { color: var(--text2); max-width: 680px; margin-top: 10px; }
+  .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 20px; }
+  .card.glow { box-shadow: 0 0 0 1px rgba(124,92,255,.35), 0 20px 60px -20px rgba(124,92,255,.45); }
+  .span-4 { grid-column: span 4; } .span-5 { grid-column: span 5; } .span-6 { grid-column: span 6; }
+  .span-7 { grid-column: span 7; } .span-8 { grid-column: span 8; } .span-12 { grid-column: span 12; }
+  .muted { color: var(--text2); font-size: 13px; }
+  .h { font-size: 20px; font-weight: 650; letter-spacing: -.01em; margin: 0 0 6px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--surface2); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 12px; border: 0; background: var(--grad); color: #0b0d12; font: inherit; font-weight: 650; }
+  .btn.ghost { background: var(--surface2); color: var(--text); border: 1px solid var(--line); }
+  .btn.danger { background: transparent; color: var(--error); border: 1px solid rgba(248,113,113,.5); }
+  .input { width: 100%; padding: 13px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface2); color: var(--text); font: inherit; }
+  .input:focus { outline: 2px solid var(--accent2); outline-offset: 2px; }
+  .label { font-size: 13px; color: var(--text2); margin-bottom: 6px; display: block; }
+  .stepper { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--text2); }
+  .step { padding: 6px 12px; border-radius: 999px; background: var(--surface2); }
+  .step.on { background: var(--grad); color: #0b0d12; font-weight: 650; }
+  .ring { width: 84px; height: 84px; border-radius: 50%; background: conic-gradient(var(--accent2) 0 68%, var(--surface2) 68% 100%); display: grid; place-items: center; }
+  .ring > div { width: 66px; height: 66px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; font-weight: 700; }
+  .form-tile { background: var(--surface2); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+  .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .toggle { display: inline-flex; background: var(--surface2); border-radius: 12px; padding: 4px; }
+  .toggle span { padding: 6px 12px; border-radius: 9px; font-size: 13px; color: var(--text2); }
+  .toggle span.on { background: var(--surface); color: var(--text); }
+  .phone { width: 300px; margin: 0 auto; background: #05060a; border-radius: 40px; padding: 14px; border: 1px solid var(--line); }
+  .screen { background: var(--bg); border-radius: 28px; padding: 18px 16px 22px; min-height: 560px; }
+  .tabbar { display: flex; justify-content: space-around; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 11px; color: var(--text2); }
+  .tabbar .on { color: var(--accent2); }
+  .fieldcard { background: var(--surface2); border-radius: 16px; padding: 14px; margin-bottom: 10px; }
+  .fieldcard .top { display: flex; justify-content: space-between; align-items: center; }
+  .trust { display: flex; gap: 10px; flex-wrap: wrap; }
+  .trust .pill { background: rgba(34,211,238,.1); color: var(--accent2); }
+  .mini-bar { height: 6px; background: var(--surface2); border-radius: 99px; overflow: hidden; margin-top: 10px; }
+  .mini-bar i { display: block; height: 100%; width: 68%; background: var(--grad); }
+  .orb { position: absolute; width: 260px; height: 260px; border-radius: 50%; filter: blur(70px); opacity: .35; pointer-events: none; }
+  .hero { position: relative; overflow: hidden; }
+  @media (max-width: 900px) { .span-4,.span-5,.span-6,.span-7,.span-8 { grid-column: span 12; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="eyebrow">Direction v2 · for people aged 25–40</div>
+  <div class="pitch">Forms, done in <span>minutes</span>, on your phone or laptop.</div>
+  <p class="lede">Dark-first, mobile-first, quick to scan. One bright accent, lots of breathing room, and clear privacy cues. It should feel like a modern app you already use, not a government form.</p>
+
+  <div class="eyebrow">Look and feel</div>
+  <div class="grid">
+    <div class="card glow span-5 hero">
+      <div class="orb" style="background:#7c5cff;top:-80px;left:-60px;"></div>
+      <div class="orb" style="background:#22d3ee;bottom:-120px;right:-60px;"></div>
+      <div style="position:relative;">
+        <div class="h">Palette</div>
+        <div class="chip-row" style="margin:10px 0 14px;">
+          <span class="pill"><span class="dot" style="background:#7c5cff"></span>Violet #7C5CFF</span>
+          <span class="pill"><span class="dot" style="background:#22d3ee"></span>Cyan #22D3EE</span>
+          <span class="pill"><span class="dot" style="background:#0d0f14;border:1px solid #2a3140"></span>Night #0D0F14</span>
+        </div>
+        <div class="h">Type</div>
+        <p class="muted">Inter, large headings, generous spacing. Numbers always tabular so amounts line up.</p>
+        <div class="h" style="margin-top:14px;">Motion</div>
+        <p class="muted">Short, calm transitions (150–250 ms). Progress animates. Nothing bounces for the sake of it.</p>
+      </div>
+    </div>
+    <div class="card span-7">
+      <div class="h">Trust is designed in, not stapled on</div>
+      <p class="muted" style="margin-bottom:14px;">Users at this age check privacy first. Show it where the decision happens.</p>
+      <div class="trust">
+        <span class="pill">Encrypted at rest</span>
+        <span class="pill">Only you can see your forms</span>
+        <span class="pill">Delete everything in one tap</span>
+        <span class="pill">Nothing is guessed</span>
+      </div>
+      <div style="margin-top:18px;" class="stepper">
+        <span class="step on">1 Upload</span><span>→</span><span class="step">2 Review</span><span>→</span><span class="step">3 Export</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="eyebrow">Screens (phone first, same layout on desktop)</div>
+  <div class="grid">
+    <div class="span-4">
+      <div class="phone"><div class="screen">
+        <div class="muted">Good evening</div>
+        <div class="h" style="font-size:26px;margin-top:4px;">Your forms</div>
+        <div class="card" style="padding:16px;margin:14px 0;">
+          <div class="muted">In progress</div>
+          <div style="display:flex;align-items:center;gap:14px;margin-top:8px;">
+            <div class="ring"><div>68%</div></div>
+            <div><strong>visa-application.pdf</strong><div class="muted">30 of 44 fields</div></div>
+          </div>
+        </div>
+        <div class="form-tile" style="margin-bottom:10px;"><div class="top"><strong>school-enrolment.docx</strong><span class="pill"><span class="dot" style="background:var(--review)"></span>Review</span></div><div class="muted">2 need your input</div></div>
+        <div class="form-tile" style="margin-bottom:10px;"><div class="top"><strong>scan-letter.png</strong><span class="pill"><span class="dot" style="background:var(--detect)"></span>Reading</span></div><div class="muted">Usually under a minute</div></div>
+        <div class="form-tile"><div class="top"><strong>damaged.pdf</strong><span class="pill"><span class="dot" style="background:var(--error)"></span>Unreadable</span></div><div class="muted">Delete or try another file</div></div>
+        <button class="btn" style="width:100%;justify-content:center;margin-top:16px;">+ Add a form</button>
+        <div class="tabbar"><span class="on">Forms</span><span>Activity</span><span>Privacy</span><span>Account</span></div>
+      </div></div>
+    </div>
+    <div class="span-4">
+      <div class="phone"><div class="screen">
+        <div class="muted">visa-application.pdf</div>
+        <div class="h" style="font-size:24px;margin-top:4px;">Review</div>
+        <div class="mini-bar"><i></i></div>
+        <div class="muted" style="margin:6px 0 14px;">30 of 44 done · saved just now</div>
+        <div class="fieldcard"><span class="label">Surname</span><input class="input" value="Sachdeva"></div>
+        <div class="fieldcard"><span class="label">Date of birth</span><input class="input" placeholder="DD.MM.YYYY"></div>
+        <div class="fieldcard" style="border:1px solid rgba(251,191,36,.5);"><div class="top"><span class="label" style="margin:0">Signature</span><span class="pill" style="background:rgba(251,191,36,.15);color:var(--review)">Needs you</span></div><input class="input" placeholder="Sign here" style="margin-top:8px;"></div>
+        <div class="muted" style="margin-top:4px;">We never guess a value for you.</div>
+        <button class="btn" style="width:100%;justify-content:center;margin-top:14px;">Export filled PDF</button>
+      </div></div>
+    </div>
+    <div class="span-4">
+      <div class="phone"><div class="screen">
+        <div class="muted">Welcome</div>
+        <div class="h" style="font-size:26px;margin-top:4px;">Fill once.<br>Keep it private.</div>
+        <p class="muted">Upload any form. We read the fields, you fill what you need, and export a clean PDF.</p>
+        <div class="card" style="padding:16px;margin:16px 0;">
+          <span class="label">Email</span><input class="input" value="you@example.com" style="margin-bottom:12px;">
+          <span class="label">Password (12+ characters)</span><input class="input" value="••••••••••••">
+        </div>
+        <button class="btn" style="width:100%;justify-content:center;">Continue</button>
+        <div class="toggle" style="margin-top:14px;"><span class="on">Sign in</span><span>Create account</span></div>
+        <div class="muted" style="margin-top:14px;">Dark mode follows your system setting.</div>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="eyebrow">Why this fits 25–40</div>
+  <div class="grid">
+    <div class="card span-4"><div class="h">Mobile first</div><p class="muted">Most of this age group starts a task on a phone. Thumb-reach buttons, one task per screen.</p></div>
+    <div class="card span-4"><div class="h">Progress you can see</div><p class="muted">Rings and bars show how far along a form is. Finishing feels like progress, not paperwork.</p></div>
+    <div class="card span-4"><div class="h">Honest status</div><p class="muted">"Reading", "Needs you", "Unreadable". Plain words, never a vague error.</p></div>
+    <div class="card span-6"><div class="h">Dark-first, with a light option</div><p class="muted">Dark is the default for this group; light follows the system. Both pass contrast checks (WCAG AA).</p></div>
+    <div class="card span-6"><div class="h">Language-ready</div><p class="muted">Every string is a translation key. Layouts allow about 40% more text, so a longer language still fits.</p></div>
+  </div>
+
+</div>
+</body>
+</html>

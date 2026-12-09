@@ -241,3 +241,14 @@ def test_t12c_dotless_i_spelling_cannot_reach_the_account(client: Client) -> Non
         post(client, LOGIN, {"email": "ian@example.com", "password": "wrong password here"})
     response = post(client, LOGIN, {"email": "ıan@example.com", "password": GOOD_PASSWORD})
     assert response.status_code == 401
+
+
+@pytest.mark.django_db
+def test_signup_starts_a_session_so_the_new_user_is_signed_in(client: Client) -> None:
+    # Regression: sign-up returned 201 without a session cookie, so the next request was a 401.
+    response = post(client, SIGNUP, {"email": "fresh@example.com", "password": GOOD_PASSWORD})
+    assert response.status_code == 201
+    assert COOKIE in response.cookies
+    me = client.get(ME)
+    assert me.status_code == 200
+    assert me.json()["email"] == "fresh@example.com"

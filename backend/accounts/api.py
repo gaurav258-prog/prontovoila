@@ -94,7 +94,11 @@ def signup(request: HttpRequest, payload: Credentials) -> JsonResponse:
     except IntegrityError as exc:
         # Lost a race with a concurrent sign-up for the same email.
         raise HttpError(409, "An account with this email already exists") from exc
-    return JsonResponse(_user_json(user), status=201)
+    # A new account starts signed in (decision 0002: sign-up creates the session).
+    raw_token = create_session(user, request)
+    response = JsonResponse(_user_json(user), status=201)
+    set_session_cookie(response, raw_token)
+    return response
 
 
 @api.post("/auth/login", auth=None)

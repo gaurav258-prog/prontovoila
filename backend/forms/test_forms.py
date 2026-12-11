@@ -472,3 +472,38 @@ def test_value_over_limit_is_refused() -> None:
         content_type="application/json",
     )
     assert response.status_code == 422  # type: ignore[attr-defined]
+
+
+class _StopWorker(BaseException):
+    """Ends run_forever in tests; BaseException so the worker's own error handling does not catch it."""
+
+
+def test_p22_idle_worker_backs_off_then_resets_on_work(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    waits: list[float] = []
+    results = iter([False] * 6 + [True, False, "stop"])
+
+    def fake_run_one() -> bool:
+        value = next(results)
+        if value == "stop":
+            raise _StopWorker
+        return value
+
+    monkeypatch.setattr(jobs, "run_one", fake_run_one)
+    monkeypatch.setattr(jobs.time, "sleep", lambda s: waits.append(s))
+    with pytest.raises(_StopWorker):
+        jobs.run_forever(poll_seconds=2.0, max_wait_seconds=30.0)
+    # six idle polls back off 2,4,8,16,30,30; a job resets the wait to 2 for the next idle poll
+    assert waits == [2.0, 4.0, 8.0, 16.0, 30.0, 30.0, 2.0]
+
+
+@pytest.mark.django_db
+def test_p22_queue_stats_reports_depth_oldest_and_failures() -> None:
+    Job.objects.create(kind=jobs.KIND_DETECT, payload={"form_id": 1})
+    old = Job.objects.create(kind=jobs.KIND_DETECT, payload={"form_id": 2})
+    Job.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(minutes=9))
+    Job.objects.create(kind=jobs.KIND_DETECT, payload={}, status=Job.Status.FAILED, finished_at=timezone.now())
+    stats = jobs.queue_stats()
+    assert stats["queued"] == 2
+    assert stats["oldest_queued_seconds"] >= 9 * 60
+    assert stats["failed_last_hour"] == 1
+    assert stats["stale_running"] == 0

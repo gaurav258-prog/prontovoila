@@ -69,14 +69,35 @@ def run_one() -> bool:
     return True
 
 
-def run_forever(poll_seconds: float = 2.0) -> None:
+def run_forever(poll_seconds: float = 2.0, max_wait_seconds: float = 30.0) -> None:
+    """Poll for jobs. When idle, wait longer each time (up to max_wait_seconds); reset on work."""
+    wait = poll_seconds
     while True:
         try:
-            if not run_one():
-                time.sleep(poll_seconds)
+            if run_one():
+                wait = poll_seconds
+                continue
         except Exception:  # keep the worker alive; the error is logged
             log.exception("worker loop error")
-            time.sleep(poll_seconds)
+        time.sleep(wait)
+        wait = min(wait * 2, max_wait_seconds)
+
+
+def queue_stats() -> dict[str, float | int]:
+    """Queue depth, age of the oldest waiting job, recent failures, and stuck running jobs."""
+    now = datetime.now(UTC)
+    queued = Job.objects.filter(status=Job.Status.QUEUED)
+    oldest = queued.order_by("created_at").first()
+    return {
+        "queued": queued.count(),
+        "oldest_queued_seconds": int((now - oldest.created_at).total_seconds()) if oldest else 0,
+        "failed_last_hour": Job.objects.filter(
+            status=Job.Status.FAILED, finished_at__gte=now - timedelta(hours=1)
+        ).count(),
+        "stale_running": Job.objects.filter(
+            status=Job.Status.RUNNING, locked_at__lt=now - STALE_AFTER
+        ).count(),
+    }
 
 
 def _detect_form(form_id: int) -> None:

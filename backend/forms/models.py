@@ -52,4 +52,11 @@ class Job(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        indexes = [models.Index(fields=["status", "created_at"], name="job_status_created")]
+        indexes = [
+            models.Index(fields=["status", "created_at"], name="job_status_created"),
+            models.Index(
+                fields=["created_at", "id"],
+                name="job_queued_partial",
+                condition=models.Q(status="queued"),
+            ),
+        ]

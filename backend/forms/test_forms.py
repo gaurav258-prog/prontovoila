@@ -475,7 +475,7 @@ def test_value_over_limit_is_refused() -> None:
 
 
 class _StopWorker(BaseException):
-    """Ends run_forever in tests; BaseException so the worker's own error handling does not catch it."""
+    """Ends run_forever in tests. BaseException, so the worker error handler cannot catch it."""
 
 
 def test_p22_idle_worker_backs_off_then_resets_on_work(monkeypatch) -> None:  # type: ignore[no-untyped-def]
@@ -501,7 +501,9 @@ def test_p22_queue_stats_reports_depth_oldest_and_failures() -> None:
     Job.objects.create(kind=jobs.KIND_DETECT, payload={"form_id": 1})
     old = Job.objects.create(kind=jobs.KIND_DETECT, payload={"form_id": 2})
     Job.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(minutes=9))
-    Job.objects.create(kind=jobs.KIND_DETECT, payload={}, status=Job.Status.FAILED, finished_at=timezone.now())
+    Job.objects.create(
+        kind=jobs.KIND_DETECT, payload={}, status=Job.Status.FAILED, finished_at=timezone.now()
+    )
     stats = jobs.queue_stats()
     assert stats["queued"] == 2
     assert stats["oldest_queued_seconds"] >= 9 * 60

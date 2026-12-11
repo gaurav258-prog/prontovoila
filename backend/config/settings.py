@@ -55,6 +55,7 @@ SESSION_COOKIE_SAMESITE = "Strict"
 CSRF_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SAMESITE = "Strict"
 
+PV_DEMO_ENABLED = os.environ.get("PV_DEMO_ENABLED", "0") == "1"
 PV_STORAGE_DIR = os.environ.get("PV_STORAGE_DIR", str(BASE_DIR / "var" / "uploads"))
 PV_FIELD_KEY = os.environ.get("PV_FIELD_KEY", "")
 PV_OCR_LANGS = os.environ.get("PV_OCR_LANGS", "eng")

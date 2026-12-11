@@ -220,7 +220,7 @@ def test_t16_outbound_call_to_anthropic_is_blocked() -> None:
 def test_health_needs_no_sign_in(client: Client) -> None:
     response = client.get(HEALTH)
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json() == {"status": "ok", "demo": False}
 
 
 @pytest.mark.django_db

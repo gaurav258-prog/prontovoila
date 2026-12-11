@@ -6,6 +6,7 @@ Errors use the same JSON shape for every failure: {"detail": "..."}.
 import unicodedata
 from datetime import timedelta
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, connection, transaction
@@ -23,6 +24,7 @@ from accounts.auth_sessions import (
     user_for_request,
 )
 from accounts.csrf import issue_token, require_csrf
+from accounts.demo import start_demo
 from accounts.models import LoginFailure, User
 from accounts.passwords import hash_password, is_long_enough, verify_password
 
@@ -75,8 +77,8 @@ def csrf_token(request: HttpRequest) -> dict[str, str]:
 
 
 @api.get("/health", auth=None)
-def health(request: HttpRequest) -> dict[str, str]:
-    return {"status": "ok"}
+def health(request: HttpRequest) -> dict[str, object]:
+    return {"status": "ok", "demo": bool(getattr(settings, "PV_DEMO_ENABLED", False))}
 
 
 @api.post("/auth/signup", auth=None)
@@ -99,6 +101,12 @@ def signup(request: HttpRequest, payload: Credentials) -> JsonResponse:
     response = JsonResponse(_user_json(user), status=201)
     set_session_cookie(response, raw_token)
     return response
+
+
+@api.post("/auth/demo", auth=None)
+def demo(request: HttpRequest) -> JsonResponse:
+    require_csrf(request)
+    return start_demo(request)
 
 
 @api.post("/auth/login", auth=None)

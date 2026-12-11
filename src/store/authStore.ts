@@ -18,6 +18,7 @@ interface AuthState {
   // The backend has no display name yet, so `name` is accepted but not stored.
   signup: (email: string, name: string, password: string) => Promise<Result>;
   login: (email: string, password: string) => Promise<Result>;
+  demo: () => Promise<Result>;
   loginWithGoogle: () => Promise<Result>;
   logout: () => Promise<void>;
   resetPassword: (email: string) => Promise<Result>;
@@ -63,6 +64,16 @@ export const useAuthStore = create<AuthState>((set) => ({
       return { success: true };
     } catch (err) {
       return toError(err, 'Login failed. Please try again.');
+    }
+  },
+
+  demo: async () => {
+    try {
+      const user = await apiFetch<AuthUser>('/auth/demo', { method: 'POST', body: '{}' });
+      set({ user, isLoggedIn: true });
+      return { success: true };
+    } catch (err) {
+      return toError(err, 'The demo is not available right now.');
     }
   },
 

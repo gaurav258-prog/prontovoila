@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { apiFetch } from '../lib/api';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import ArchIcon from '../components/ArchIcon';
@@ -15,6 +16,14 @@ export default function SignInPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [demoOn, setDemoOn] = useState(false);
+  const demo = useAuthStore((s) => s.demo);
+
+  useEffect(() => {
+    apiFetch<{ demo: boolean }>('/health')
+      .then((h) => setDemoOn(h.demo === true))
+      .catch(() => setDemoOn(false));
+  }, []);
 
   if (isLoggedIn) return <Navigate to="/forms" replace />;
 
@@ -74,6 +83,27 @@ export default function SignInPage() {
           {busy ? t('signIn.working') : isCreate ? t('signIn.createSubmit') : t('signIn.submit')}
         </button>
       </form>
+
+      {demoOn && (
+        <div className="pv-stack">
+          <p className="pv-muted">{t('signIn.demoIntro')}</p>
+          <button
+            className="pv-btn"
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              setError('');
+              setBusy(true);
+              const result = await demo();
+              setBusy(false);
+              if (result.success) navigate('/forms', { replace: true });
+              else setError(result.error || t('signIn.failed'));
+            }}
+          >
+            {t('signIn.demoButton')}
+          </button>
+        </div>
+      )}
 
       <button className="pv-link pv-switch" onClick={() => { setError(''); setMode(isCreate ? 'signin' : 'create'); }}>
         {isCreate ? t('signIn.switchToSignIn') : t('signIn.switchToCreate')}

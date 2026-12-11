@@ -9,6 +9,7 @@ dependencies = [
     "psycopg[binary]==3.3.10",
     "pypdf",
     "cryptography==45.0.5",
+    "gunicorn>=27.0.1",
 ]
 
 [dependency-groups]

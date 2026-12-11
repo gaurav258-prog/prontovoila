@@ -1,0 +1,7 @@
+.venv
+var
+**/__pycache__
+**/.pytest_cache
+.claude-flow
+.env
+*.pem

@@ -24,6 +24,8 @@ export const en = {
     switchToCreate: 'Create an account',
     switchToSignIn: 'I already have an account',
     failed: 'Sign in failed. Please try again.',
+    demoIntro: 'Try the app with sample forms. The data is fictional and resets on every visit.',
+    demoButton: 'Try the demo',
   },
 
   forms: {

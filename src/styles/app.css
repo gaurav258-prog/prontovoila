@@ -116,5 +116,16 @@
 .pv-label-text { font-weight: 600; }
 .pv-needs { color: var(--pv-review); font-size: 12px; font-weight: 600; }
 
+/* Legal pages */
+.pv-legal { line-height: 1.6; }
+.pv-legal h2 { font-size: 18px; font-weight: 650; margin: 32px 0 8px; }
+.pv-legal p, .pv-legal li { color: var(--pv-text); font-size: 15px; }
+.pv-legal ul { padding-left: 20px; }
+.pv-legal li { margin: 6px 0; }
+.pv-draft {
+  border-left: 2px solid var(--pv-review); padding: 8px 14px; margin: 18px 0 0;
+  color: var(--pv-review); font-size: 13px;
+}
+
 .pv-danger { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--pv-line); }
 .pv-confirm { display: flex; flex-direction: column; gap: 6px; }
